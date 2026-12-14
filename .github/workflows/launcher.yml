@@ -86,9 +86,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      # El SDK de Android ya viene en las maquinas de Ubuntu de GitHub (ANDROID_HOME); android-actions/setup-android
+      # fallaba al prepararlo. Solo se anaden el NDK y las build-tools para firmar.
       - name: NDK
-        run: sdkmanager --install "ndk;27.2.12479018" "build-tools;34.0.0"
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "build-tools;34.0.0" > /dev/null
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
