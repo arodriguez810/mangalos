@@ -1,0 +1,51 @@
+/* El lanzador con las piezas de tinta del juego (packages/game/public/ui/ink): el panel por border-image con los
+   mismos cortes que `INK_SLICES` (32/30), los botones con el suyo (16/6) y la ilustracion de un mapa de fondo. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #070a18; color: #fff; font-family: Verdana, 'Segoe UI', sans-serif; overflow: hidden; }
+body { -webkit-user-select: none; user-select: none; }
+
+#backdrop { position: fixed; inset: -4%; background-size: cover; background-position: center; image-rendering: pixelated; filter: saturate(1.05); animation: drift 40s ease-in-out infinite alternate; }
+#shade { position: fixed; inset: 0; background: linear-gradient(100deg, rgba(7, 10, 24, 0.92) 0%, rgba(7, 10, 24, 0.7) 45%, rgba(7, 10, 24, 0.15) 100%); }
+@keyframes drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.06) translate(-1.5%, 1%); } }
+
+#launcher { position: relative; height: 100%; max-width: 560px; padding: max(28px, env(safe-area-inset-top)) 32px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: center; gap: 14px; }
+header img { image-rendering: auto; filter: drop-shadow(0 3px 0 #0a0614); }
+h1 { margin: 0; font-family: 'Arial Black', Impact, sans-serif; font-size: 30px; letter-spacing: 0.5px; text-shadow: 3px 3px 0 #0a0614, -1px -1px 0 #0a0614; transform: skew(-6deg); }
+#version { margin: 2px 0 0; color: #8fe6ff; font-size: 12px; }
+
+.panel { border-style: solid; border-width: 30px 32px; border-image: url('assets/panel.png') 30 32 fill / 30px 32px stretch; image-rendering: pixelated; padding: 4px 6px; margin: 0 -10px; }
+.panel.small { border-width: 24px 26px; border-image-width: 24px 26px; }
+#status { margin: 0 0 10px; font-size: 18px; font-weight: bold; text-shadow: 2px 2px 0 #0a0614; }
+#detail, .hint { margin: 8px 0 0; color: #a8b4dc; font-size: 12px; line-height: 1.45; min-height: 1em; }
+h2 { margin: 0 0 8px; font-size: 13px; color: #8fe6ff; text-transform: uppercase; letter-spacing: 1px; }
+
+#bar { height: 14px; background: #080c1e; border: 2px solid #3a4a78; position: relative; overflow: hidden; }
+#fill { position: absolute; inset: 0 auto 0 0; width: 0; background: repeating-linear-gradient(-45deg, #38d0ff 0 8px, #2bb4e0 8px 16px); transition: width 0.25s linear; animation: stripes 0.8s linear infinite; }
+@keyframes stripes { from { background-position: 0 0; } to { background-position: 22.6px 0; } }
+
+.actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+button { font: inherit; font-weight: bold; font-size: 15px; color: #140a1e; cursor: pointer; min-height: 44px; min-width: 120px; padding: 0 22px;
+  border-style: solid; border-width: 6px 16px; border-image: url('assets/button.png') 6 16 fill / 6px 16px stretch; background: none; image-rendering: pixelated; }
+button.primary { color: #fff; text-shadow: 2px 2px 0 #0a0614; filter: hue-rotate(150deg) saturate(1.4); }
+button:hover, button:focus-visible { transform: translateY(-1px) skew(-3deg); outline: none; filter: brightness(1.12); }
+button.primary:hover, button.primary:focus-visible { filter: hue-rotate(150deg) saturate(1.4) brightness(1.15); }
+button:active { transform: translateY(1px); }
+button.link { border: 0; min-width: 0; min-height: 36px; padding: 0 4px; color: #a8b4dc; font-size: 12px; font-weight: normal; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover { color: #fff; transform: none; filter: none; }
+
+#voices { display: flex; gap: 8px; flex-wrap: wrap; }
+#voices label { display: flex; align-items: center; gap: 6px; padding: 8px 12px; min-height: 40px; background: #111a3a; border: 2px solid #3a4a78; cursor: pointer; font-size: 13px; }
+#voices label:has(input:checked) { border-color: #38d0ff; background: #18224a; }
+#voices input { width: 18px; height: 18px; accent-color: #38d0ff; }
+
+footer { margin-top: auto; display: flex; gap: 18px; }
+#ask { position: fixed; inset: 0; background: rgba(4, 6, 16, 0.75); display: grid; place-items: center; padding: 20px; }
+#ask .panel { max-width: 420px; }
+[hidden] { display: none !important; }
+
+@media (max-width: 640px), (max-height: 420px) {
+  #launcher { max-width: none; padding-left: 18px; padding-right: 18px; gap: 10px; }
+  h1 { font-size: 22px; }
+  #shade { background: linear-gradient(180deg, rgba(7, 10, 24, 0.55) 0%, rgba(7, 10, 24, 0.92) 55%); }
+}

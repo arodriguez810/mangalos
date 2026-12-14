@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "La pantalla del lanzador: sus ordenes propias y abrir la web en el navegador.",
+  "windows": ["main"],
+  "permissions": ["core:default", "opener:default"]
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>MANGALOS</title>
+    <link rel="stylesheet" href="launcher.css" />
+  </head>
+  <body>
+    <div id="backdrop"></div>
+    <div id="shade"></div>
+    <main id="launcher">
+      <header>
+        <img src="assets/icon.png" alt="" width="64" height="64" />
+        <div>
+          <h1>MANGALOS</h1>
+          <p id="version"></p>
+        </div>
+      </header>
+
+      <section class="panel" id="status-panel">
+        <p id="status"></p>
+        <div id="bar" hidden><div id="fill"></div></div>
+        <p id="detail"></p>
+        <div class="actions">
+          <button id="play" class="primary" hidden></button>
+          <button id="retry" hidden></button>
+        </div>
+      </section>
+
+      <section class="panel small" id="voices-panel" hidden>
+        <h2 id="voices-title"></h2>
+        <div id="voices"></div>
+        <p id="voices-hint" class="hint"></p>
+      </section>
+
+      <footer>
+        <button id="web" class="link"></button>
+        <button id="repair" class="link"></button>
+      </footer>
+    </main>
+    <div id="ask" hidden>
+      <div class="panel">
+        <p id="ask-text"></p>
+        <div class="actions">
+          <button id="ask-yes" class="primary"></button>
+          <button id="ask-no"></button>
+        </div>
+      </div>
+    </div>
+    <script src="config.js"></script>
+    <script src="i18n.js"></script>
+    <script src="launcher.js"></script>
+  </body>
+</html>

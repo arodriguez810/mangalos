@@ -1,0 +1,17 @@
+{
+  "name": "mangalos-launcher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lanzador de MANGALOS (Tauri v2): descarga el juego, lo mantiene al dia y lo abre. Ver docs/DISTRIBUCION.md.",
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tauri build",
+    "android:init": "tauri android init",
+    "android:build": "tauri android build --apk --aab",
+    "ios:init": "tauri ios init",
+    "ios:build": "tauri ios build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}
