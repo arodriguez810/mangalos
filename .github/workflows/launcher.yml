@@ -89,7 +89,10 @@ jobs:
       # El SDK de Android ya viene en las maquinas de Ubuntu de GitHub (ANDROID_HOME); android-actions/setup-android
       # fallaba al prepararlo. Solo se anaden el NDK y las build-tools para firmar.
       - name: NDK
-        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "build-tools;34.0.0" > /dev/null
+        # ANDROID_HOME es de la maquina, no del contexto `env` del workflow: NDK_HOME se deja aqui para los pasos de despues.
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "build-tools;34.0.0" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
@@ -100,8 +103,6 @@ jobs:
         working-directory: packages/launcher
       - name: Proyecto de Android
         working-directory: packages/launcher
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: npx tauri android init --ci
       - name: Firma (si hay keystore en los secretos)
         if: env.ANDROID_KEYSTORE != ''
@@ -120,8 +121,6 @@ jobs:
           python3 ../../../../../scripts/launcher/android-signing.py app/build.gradle.kts
       - name: Compilar
         working-directory: packages/launcher
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: npx tauri android build --apk --aab
       # Un apk sin firmar no se puede instalar. Sin el keystore de los secretos se firma con uno de prueba hecho aqui:
       # se instala, pero la version siguiente (firmada con otro) pedira desinstalar la anterior. Para Google Play y para

@@ -1,6 +1,6 @@
 {
   "name": "mangalos-launcher",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Lanzador de MANGALOS (Tauri v2): descarga el juego, lo mantiene al dia y lo abre. Ver docs/DISTRIBUCION.md.",
   "scripts": {
