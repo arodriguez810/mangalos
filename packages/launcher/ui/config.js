@@ -10,6 +10,9 @@ window.LAUNCHER_CONFIG = {
   // paquetes pueden venir de cualquier espejo: se comprueban contra esas huellas. Sin manifiesto, se juega lo instalado.
   manifestFrom: ['https://mangalos.com/descargasdeljuego/'],
   website: 'https://mangalos.com/',
+  // Lo que dice la web del ultimo lanzador (`launcher`) y donde bajarlo en cada plataforma: si es mas nuevo que este,
+  // se pide instalarlo antes de jugar.
+  downloads: 'https://mangalos.com/assets/downloads.json',
   // Paquetes que se bajan a la vez.
   parallel: 3,
 };

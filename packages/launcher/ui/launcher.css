@@ -9,9 +9,11 @@ body { -webkit-user-select: none; user-select: none; }
 @keyframes drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.06) translate(-1.5%, 1%); } }
 
 #launcher { position: relative; height: 100%; max-width: 560px; padding: max(28px, env(safe-area-inset-top)) 32px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
-header { display: flex; align-items: center; gap: 14px; }
-header img { image-rendering: auto; filter: drop-shadow(0 3px 0 #0a0614); }
-h1 { margin: 0; font-family: 'Arial Black', Impact, sans-serif; font-size: 30px; letter-spacing: 0.5px; text-shadow: 3px 3px 0 #0a0614, -1px -1px 0 #0a0614; transform: skew(-6deg); }
+/* El logo, como el de la web: letra gruesa con contorno de tinta y sombra magenta, siempre arriba (14-dic). */
+header { display: flex; align-items: center; gap: 16px; flex: none; }
+header img { width: 72px; height: 72px; image-rendering: auto; filter: drop-shadow(0 3px 0 #0a0614); }
+h1 { margin: 0; font: 900 46px/1 Verdana, 'Arial Black', sans-serif; letter-spacing: 2px; color: #fff; transform: skew(-6deg);
+  text-shadow: -2px -2px 0 #0a0614, 2px -2px 0 #0a0614, -2px 2px 0 #0a0614, 2px 2px 0 #0a0614, 5px 5px 0 #e0399b, 7px 7px 0 #0a0614; }
 #version { margin: 2px 0 0; color: #8fe6ff; font-size: 12px; }
 
 .panel { border-style: solid; border-width: 30px 32px; border-image: url('assets/panel.png') 30 32 fill / 30px 32px stretch; image-rendering: pixelated; padding: 4px 6px; margin: 0 -10px; }
@@ -27,17 +29,19 @@ h2 { margin: 0 0 8px; font-size: 13px; color: #8fe6ff; text-transform: uppercase
 .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 button { font: inherit; font-weight: bold; font-size: 15px; color: #140a1e; cursor: pointer; min-height: 44px; min-width: 120px; padding: 0 22px;
   border-style: solid; border-width: 6px 16px; border-image: url('assets/button.png') 6 16 fill / 6px 16px stretch; background: none; image-rendering: pixelated; }
-button.primary { color: #fff; text-shadow: 2px 2px 0 #0a0614; filter: hue-rotate(150deg) saturate(1.4); }
+/* El principal, solido y con contorno: la letra blanca sobre la pieza clara no se leia (14-dic). */
+button.primary { color: #fff; text-shadow: 2px 2px 0 #0a0614; border: 3px solid #0a0614; border-image: none; background: #d42f8c;
+  box-shadow: 4px 4px 0 #0a0614, inset 0 -4px 0 rgba(0, 0, 0, 0.25); transform: skew(-6deg); font-size: 17px; }
 button:hover, button:focus-visible { transform: translateY(-1px) skew(-3deg); outline: none; filter: brightness(1.12); }
-button.primary:hover, button.primary:focus-visible { filter: hue-rotate(150deg) saturate(1.4) brightness(1.15); }
+button.primary:hover, button.primary:focus-visible { transform: translateY(-1px) skew(-6deg); background: #ec44a2; filter: none; outline: 2px solid #fff; outline-offset: 2px; }
 button:active { transform: translateY(1px); }
 button.link { border: 0; min-width: 0; min-height: 36px; padding: 0 4px; color: #a8b4dc; font-size: 12px; font-weight: normal; text-decoration: underline; text-underline-offset: 3px; }
 button.link:hover { color: #fff; transform: none; filter: none; }
 
-#voices { display: flex; gap: 8px; flex-wrap: wrap; }
-#voices label { display: flex; align-items: center; gap: 6px; padding: 8px 12px; min-height: 40px; background: #111a3a; border: 2px solid #3a4a78; cursor: pointer; font-size: 13px; }
-#voices label:has(input:checked) { border-color: #38d0ff; background: #18224a; }
-#voices input { width: 18px; height: 18px; accent-color: #38d0ff; }
+#langs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#langs button { min-width: 0; width: 100%; }
+#langs button.current { color: #0b5a7a; text-decoration: underline; text-underline-offset: 4px; }
+#dub { color: #8fe6ff; }
 
 footer { margin-top: auto; display: flex; gap: 18px; }
 #ask { position: fixed; inset: 0; background: rgba(4, 6, 16, 0.75); display: grid; place-items: center; padding: 20px; }
@@ -46,6 +50,8 @@ footer { margin-top: auto; display: flex; gap: 18px; }
 
 @media (max-width: 640px), (max-height: 420px) {
   #launcher { max-width: none; padding-left: 18px; padding-right: 18px; gap: 10px; }
-  h1 { font-size: 22px; }
+  h1 { font-size: 32px; }
+  header img { width: 52px; height: 52px; }
+  #launcher { overflow-y: auto; }
   #shade { background: linear-gradient(180deg, rgba(7, 10, 24, 0.55) 0%, rgba(7, 10, 24, 0.92) 55%); }
 }

@@ -82,3 +82,43 @@ window.LAUNCHER_TEXTS = {
     speed: '{speed}/秒 · 剩余 {eta}', failed: '下载中断了。再试一次会从中断处继续。', start: '开始',
   },
 };
+
+// El idioma se elige al abrir (14-dic) y decide el doblaje que se baja: solo hay voces en espanol, ingles y dominicano.
+// Los nombres de los idiomas van siempre en su propio idioma.
+window.LAUNCHER_LANGUAGES = [
+  ['es', 'Español'], ['es-do', 'Dominicano'], ['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'],
+  ['it', 'Italiano'], ['pt', 'Português'], ['ja', '日本語'], ['ko', '한국어'], ['zh', '中文'],
+];
+const LAUNCHER_MORE = {
+  es: { chooseLang: 'Elige tu idioma', language: 'Idioma: {name}', dubbed: 'Con las voces en {name}.', noDub: 'Este idioma no tiene doblaje: los diálogos se leen.',
+    newVersion: 'Hay una versión nueva del juego ({v}).', mustUpdate: 'Actualízala para seguir jugando.', updateNow: 'Actualizar',
+    newLauncher: 'Hay un lanzador nuevo ({v}).', mustLauncher: 'Bájalo e instálalo para seguir jugando.', getLauncher: 'Bajar el lanzador nuevo' },
+  'es-do': { chooseLang: 'Escoge tu idioma', language: 'Idioma: {name}', dubbed: 'Con las voces en {name}.', noDub: 'Este idioma no tiene doblaje: los diálogos se leen.',
+    newVersion: 'Hay una versión nueva del juego ({v}).', mustUpdate: 'Actualízala pa’ seguir jugando.', updateNow: 'Actualizar',
+    newLauncher: 'Hay un lanzador nuevo ({v}).', mustLauncher: 'Bájalo e instálalo pa’ seguir jugando.', getLauncher: 'Bajar el lanzador nuevo' },
+  en: { chooseLang: 'Choose your language', language: 'Language: {name}', dubbed: 'With voices in {name}.', noDub: 'This language has no voice acting: dialogue is read.',
+    newVersion: 'There is a new version of the game ({v}).', mustUpdate: 'Update it to keep playing.', updateNow: 'Update',
+    newLauncher: 'There is a new launcher ({v}).', mustLauncher: 'Download and install it to keep playing.', getLauncher: 'Get the new launcher' },
+  fr: { chooseLang: 'Choisis ta langue', language: 'Langue : {name}', dubbed: 'Avec les voix en {name}.', noDub: 'Cette langue n’a pas de doublage : les dialogues se lisent.',
+    newVersion: 'Une nouvelle version du jeu est sortie ({v}).', mustUpdate: 'Mets-la à jour pour continuer à jouer.', updateNow: 'Mettre à jour',
+    newLauncher: 'Un nouveau lanceur est sorti ({v}).', mustLauncher: 'Télécharge-le et installe-le pour continuer à jouer.', getLauncher: 'Télécharger le nouveau lanceur' },
+  de: { chooseLang: 'Wähle deine Sprache', language: 'Sprache: {name}', dubbed: 'Mit Stimmen auf {name}.', noDub: 'Diese Sprache hat keine Vertonung: Die Dialoge werden gelesen.',
+    newVersion: 'Es gibt eine neue Spielversion ({v}).', mustUpdate: 'Aktualisiere sie, um weiterzuspielen.', updateNow: 'Aktualisieren',
+    newLauncher: 'Es gibt einen neuen Launcher ({v}).', mustLauncher: 'Lade ihn herunter und installiere ihn, um weiterzuspielen.', getLauncher: 'Neuen Launcher laden' },
+  it: { chooseLang: 'Scegli la tua lingua', language: 'Lingua: {name}', dubbed: 'Con le voci in {name}.', noDub: 'Questa lingua non ha doppiaggio: i dialoghi si leggono.',
+    newVersion: 'C’è una nuova versione del gioco ({v}).', mustUpdate: 'Aggiornala per continuare a giocare.', updateNow: 'Aggiorna',
+    newLauncher: 'C’è un nuovo launcher ({v}).', mustLauncher: 'Scaricalo e installalo per continuare a giocare.', getLauncher: 'Scarica il nuovo launcher' },
+  pt: { chooseLang: 'Escolhe o teu idioma', language: 'Idioma: {name}', dubbed: 'Com as vozes em {name}.', noDub: 'Este idioma não tem dobragem: os diálogos leem-se.',
+    newVersion: 'Há uma versão nova do jogo ({v}).', mustUpdate: 'Atualiza-a para continuar a jogar.', updateNow: 'Atualizar',
+    newLauncher: 'Há um lançador novo ({v}).', mustLauncher: 'Baixa-o e instala-o para continuar a jogar.', getLauncher: 'Baixar o lançador novo' },
+  ja: { chooseLang: '言語を選んでください', language: '言語：{name}', dubbed: '{name}の音声つき。', noDub: 'この言語には音声がありません。セリフはテキストで読めます。',
+    newVersion: 'ゲームの新しいバージョンがあります（{v}）。', mustUpdate: '遊ぶにはアップデートしてください。', updateNow: 'アップデート',
+    newLauncher: '新しいランチャーがあります（{v}）。', mustLauncher: '遊ぶにはダウンロードしてインストールしてください。', getLauncher: '新しいランチャーを入手' },
+  ko: { chooseLang: '언어를 선택하세요', language: '언어: {name}', dubbed: '{name} 음성 포함.', noDub: '이 언어는 더빙이 없어요. 대사는 글로 읽습니다.',
+    newVersion: '게임의 새 버전이 있어요 ({v}).', mustUpdate: '계속 플레이하려면 업데이트하세요.', updateNow: '업데이트',
+    newLauncher: '새 런처가 있어요 ({v}).', mustLauncher: '계속 플레이하려면 받아서 설치하세요.', getLauncher: '새 런처 받기' },
+  zh: { chooseLang: '选择你的语言', language: '语言：{name}', dubbed: '含{name}语音。', noDub: '这个语言没有配音：对话以文字显示。',
+    newVersion: '游戏有新版本（{v}）。', mustUpdate: '更新后才能继续游玩。', updateNow: '更新',
+    newLauncher: '启动器有新版本（{v}）。', mustLauncher: '下载并安装后才能继续游玩。', getLauncher: '下载新启动器' },
+};
+for (const [code, more] of Object.entries(LAUNCHER_MORE)) Object.assign(window.LAUNCHER_TEXTS[code], more);

@@ -104,6 +104,17 @@ jobs:
       - name: Proyecto de Android
         working-directory: packages/launcher
         run: npx tauri android init --ci
+      # `android init` deja los iconos por defecto de Tauri (14-dic: "descargue el apk y no tiene el logo"): se rehacen
+      # desde el de MANGALOS y se copian al proyecto si `tauri icon` no los dejo ya ahi.
+      - name: Icono de MANGALOS en Android
+        working-directory: packages/launcher
+        run: |
+          npx tauri icon src-tauri/icons/icon.png --output "$RUNNER_TEMP/icons"
+          res=src-tauri/gen/android/app/src/main/res
+          if [ -d "$RUNNER_TEMP/icons/android" ]; then cp -R "$RUNNER_TEMP/icons/android/." "$res/"; fi
+          ls "$res"/mipmap-*/
+      - name: Aceleracion por hardware y memoria
+        run: python3 scripts/launcher/android-manifest.py packages/launcher/src-tauri/gen/android/app/src/main/AndroidManifest.xml
       - name: Firma (si hay keystore en los secretos)
         if: env.ANDROID_KEYSTORE != ''
         env:

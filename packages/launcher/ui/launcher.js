@@ -3,6 +3,11 @@
  * tienen algun objeto que no esta en el disco), los baja de tres en tres con reintentos (lo pesado lo hace Rust:
  * `download_pack`, `extract_pack`), deja instalado el manifiesto y abre el juego en `game://`.
  *
+ * Lo primero, la primera vez, es elegir el idioma (14-dic): decide los textos del lanzador, el idioma con el que se abre
+ * el juego (`?lang=`) y el doblaje que se baja (solo hay voces en espanol, ingles y dominicano; en los demas idiomas no
+ * se baja ninguno). Una version nueva del juego se pide actualizar antes de jugar, y un lanzador nuevo tambien
+ * (`downloads.json` de la web dice cual es el ultimo).
+ *
  * Sin red: si ya hay algo instalado se juega con eso; si no, se explica que la primera vez hace falta internet.
  * En el movil es lo mismo: la app se baja de la tienda y el resto, al abrirla.
  */
@@ -10,19 +15,26 @@
   const tauri = window.__TAURI__;
   const invoke = (cmd, args) => tauri.core.invoke(cmd, args);
   const config = window.LAUNCHER_CONFIG;
-  const VOICE_NAMES = { es: 'Español', en: 'English', 'es-do': 'Dominicano' };
+  const LANGS = window.LAUNCHER_LANGUAGES;
+  const DUBBED = ['es', 'en', 'es-do'];
   const $ = (id) => document.getElementById(id);
 
   // --- Idioma ----------------------------------------------------------------------
-  const lang = (() => {
+  const LANG_KEY = 'launcher.lang';
+  const storedLang = () => {
+    const value = localStorage.getItem(LANG_KEY);
+    return LANGS.some(([code]) => code === value) ? value : null;
+  };
+  const guessLang = () => {
     const wanted = (navigator.language || 'es').toLowerCase();
     if (wanted === 'es-do') return 'es-do';
     const short = wanted.slice(0, 2);
     return window.LAUNCHER_TEXTS[short] ? short : 'en';
-  })();
-  const texts = window.LAUNCHER_TEXTS[lang];
+  };
+  let lang = storedLang() ?? guessLang();
+  let texts = window.LAUNCHER_TEXTS[lang];
   const t = (key, vars = {}) => (texts[key] ?? window.LAUNCHER_TEXTS.es[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
-  document.documentElement.lang = lang;
+  const langName = (code) => LANGS.find(([each]) => each === code)?.[1] ?? code;
 
   const mobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
   const mb = (bytes) => (bytes / 1048576).toFixed(bytes > 100 * 1048576 ? 0 : 1);
@@ -36,9 +48,14 @@
   const backgrounds = ['casa', 'gimnasio-bicho', 'ruta-9', 'chic-city', 'draco-city', 'dimension-legendaria'];
   $('backdrop').style.backgroundImage = `url('assets/bg-${backgrounds[Math.floor(Math.random() * backgrounds.length)]}.webp')`;
 
-  $('web').textContent = t('web');
-  $('repair').textContent = t('repair');
-  $('voices-title').textContent = t('voices');
+  function paintTexts() {
+    document.documentElement.lang = lang;
+    $('web').textContent = t('web');
+    $('repair').textContent = t('repair');
+    $('lang').textContent = t('language', { name: langName(lang) });
+    $('lang-title').textContent = t('chooseLang');
+    $('dub').textContent = DUBBED.includes(lang) ? t('dubbed', { name: langName(lang) }) : t('noDub');
+  }
 
   const status = (text, detail = '') => {
     $('status').textContent = text;
@@ -68,51 +85,41 @@
       $('ask-no').focus();
     });
 
-  // --- Voces elegidas ----------------------------------------------------------------
-  const defaultVoices = () => (lang === 'es' ? ['es'] : lang === 'es-do' ? ['es-do'] : lang === 'en' ? ['en'] : []);
-  const storedVoices = () => {
-    try {
-      const value = JSON.parse(localStorage.getItem('launcher.voices') ?? 'null');
-      return Array.isArray(value) ? value : null;
-    } catch {
-      return null;
-    }
-  };
+  /** El selector de idioma: la primera vez sale solo, y despues desde el pie. */
+  function chooseLanguage() {
+    return new Promise((resolve) => {
+      $('status-panel').hidden = true;
+      $('lang-panel').hidden = false;
+      $('langs').replaceChildren(
+        ...LANGS.map(([code, name]) => {
+          const el = document.createElement('button');
+          el.textContent = name;
+          el.className = code === lang ? 'current' : '';
+          el.onclick = () => {
+            lang = code;
+            texts = window.LAUNCHER_TEXTS[code] ?? window.LAUNCHER_TEXTS.en;
+            localStorage.setItem(LANG_KEY, code);
+            $('lang-panel').hidden = true;
+            $('status-panel').hidden = false;
+            paintTexts();
+            resolve();
+          };
+          return el;
+        }),
+      );
+      paintTexts();
+      ($('langs').querySelector('.current') ?? $('langs').firstElementChild)?.focus();
+    });
+  }
 
   let manifestText = '';
   let manifest = null;
   let installed = null;
   let busy = false;
 
-  const voiceGroups = () => (storedVoices() ?? defaultVoices()).map((code) => `voices-${code}`).filter((group) => manifest?.groups[group]);
+  /** El doblaje del idioma elegido, si lo hay y el manifiesto lo trae. */
+  const voiceGroups = () => (DUBBED.includes(lang) && manifest?.groups[`voices-${lang}`] ? [`voices-${lang}`] : []);
   const wantedGroups = () => [...Object.entries(manifest.groups).filter(([, info]) => info.required).map(([group]) => group), ...voiceGroups()];
-
-  function drawVoices() {
-    const panel = $('voices-panel');
-    const options = Object.entries(manifest?.groups ?? {}).filter(([, info]) => info.voices);
-    panel.hidden = options.length === 0;
-    const chosen = new Set(storedVoices() ?? defaultVoices());
-    $('voices').replaceChildren(
-      ...options.map(([, info]) => {
-        const label = document.createElement('label');
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.checked = chosen.has(info.voices);
-        input.disabled = busy;
-        input.onchange = () => {
-          const next = new Set(storedVoices() ?? defaultVoices());
-          if (input.checked) next.add(info.voices);
-          else next.delete(info.voices);
-          localStorage.setItem('launcher.voices', JSON.stringify([...next]));
-          void plan();
-        };
-        label.append(input, `${VOICE_NAMES[info.voices] ?? info.voices}`);
-        return label;
-      }),
-    );
-    const sizes = options.map(([, info]) => info.size);
-    $('voices-hint').textContent = sizes.length ? t('voicesHint', { mb: mb(Math.max(...sizes)) }) : '';
-  }
 
   /** Los paquetes que faltan para los grupos elegidos (los que tienen algun objeto que no esta en el disco). */
   async function neededPacks() {
@@ -128,13 +135,13 @@
   async function launch() {
     status(t('ready'));
     showBar(null);
-    window.location.replace(await invoke('game_url'));
+    const url = await invoke('game_url');
+    window.location.replace(`${url}${url.includes('?') ? '&' : '?'}lang=${encodeURIComponent(lang)}`);
   }
 
   /** Baja e instala lo que falta. */
   async function install(packs) {
     busy = true;
-    drawVoices();
     button('play', '');
     button('retry', '');
     const total = packs.reduce((sum, pack) => sum + pack.size, 0);
@@ -169,13 +176,43 @@
       await launch();
     } catch (error) {
       busy = false;
-      drawVoices();
       showBar(null);
       status(t('failed'), String(error));
       button('retry', t('retry'), () => void plan());
-      if (installed) button('play', t('play'), () => void launch());
+      // Con una version vieja instalada no se deja jugar: hay que acabar la actualizacion.
+      if (installed && installed.version === manifest?.version) button('play', t('play'), () => void launch());
     } finally {
       unlisten();
+    }
+  }
+
+  // --- Lanzador nuevo ------------------------------------------------------------------
+  const newer = (a, b) => {
+    const pa = String(a).split('.').map(Number);
+    const pb = String(b).split('.').map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+    }
+    return false;
+  };
+  const platform = () => {
+    const agent = navigator.userAgent.toLowerCase();
+    if (agent.includes('android')) return 'android';
+    if (/iphone|ipad|ipod/.test(agent)) return 'ios';
+    if (agent.includes('windows')) return 'windows';
+    if (agent.includes('mac')) return 'mac';
+    return 'linux';
+  };
+  /** Si la web publica un lanzador mas nuevo que este, su direccion de descarga para esta plataforma. */
+  async function launcherUpdate() {
+    if (!config.downloads) return null;
+    try {
+      const [mine, text] = await Promise.all([tauri.app.getVersion(), invoke('fetch_manifest', { urls: [config.downloads] })]);
+      const info = JSON.parse(text);
+      const url = info.platforms?.[platform()]?.url;
+      return info.launcher && url && newer(info.launcher, mine) ? { version: info.launcher, url } : null;
+    } catch {
+      return null;
     }
   }
 
@@ -183,6 +220,7 @@
   async function plan() {
     if (busy) return;
     button('retry', '');
+    button('play', '');
     status(t('checking'));
     showBar(null);
     installed = await invoke('installed_info').catch(() => null);
@@ -201,8 +239,15 @@
       button('retry', t('retry'), () => void plan());
       return;
     }
+    // Un lanzador nuevo se pide antes que nada: el contenido nuevo puede necesitarlo.
+    const update = await launcherUpdate();
+    if (update) {
+      status(t('newLauncher', { v: update.version }), t('mustLauncher'));
+      button('play', t('getLauncher'), () => tauri.opener?.openUrl(update.url).catch(() => window.open(update.url, '_blank')));
+      button('retry', t('retry'), () => void plan());
+      return;
+    }
     $('version').textContent = t('version', { v: manifest.version });
-    drawVoices();
     const packs = await neededPacks();
     const sameGroups = installed && JSON.stringify([...installed.groups].sort()) === JSON.stringify([...wantedGroups()].sort());
     if (packs.length === 0 && installed?.version === manifest.version && sameGroups) {
@@ -211,7 +256,7 @@
       return;
     }
     if (packs.length === 0) {
-      // Nada que bajar (se quito un idioma, o el manifiesto nuevo solo reordena): se instala y listo.
+      // Nada que bajar (se cambio de idioma a uno sin doblaje, o el manifiesto nuevo solo reordena): se instala y listo.
       await invoke('commit_install', { manifest: manifestText, groups: wantedGroups() });
       installed = await invoke('installed_info');
       status(t('ready'));
@@ -219,6 +264,12 @@
       return;
     }
     const total = packs.reduce((sum, pack) => sum + pack.size, 0);
+    // Con una version ya instalada y otra nueva publicada: se pide actualizar y no se deja jugar hasta hacerlo.
+    if (installed && installed.version !== manifest.version) {
+      status(t('newVersion', { v: manifest.version }), `${t('mustUpdate')} ${t('toGet', { mb: mb(total) })}`);
+      button('play', t('updateNow'), () => void install(packs));
+      return;
+    }
     // En el movil, la primera vez se avisa del tamano antes de empezar (datos moviles); despues, y en el ordenador, sin preguntar.
     if (mobile && !installed) {
       status(t('download'), t('wifi', { mb: mb(total) }));
@@ -235,9 +286,19 @@
     installed = null;
     await plan();
   };
+  $('lang').onclick = async () => {
+    if (busy) return;
+    await chooseLanguage();
+    await plan();
+  };
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !$('play').hidden && document.activeElement?.tagName !== 'BUTTON') $('play').click();
   });
 
-  void plan();
+  paintTexts();
+  void (async () => {
+    if (!storedLang()) await chooseLanguage();
+    $('status-panel').hidden = false;
+    await plan();
+  })();
 })();

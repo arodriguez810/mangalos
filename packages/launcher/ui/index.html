@@ -10,31 +10,33 @@
     <div id="backdrop"></div>
     <div id="shade"></div>
     <main id="launcher">
-      <header>
-        <img src="assets/icon.png" alt="" width="64" height="64" />
+      <!-- El logo de MANGALOS, siempre a la vista (14-dic): en todas las pantallas del lanzador. -->
+      <header id="brand">
+        <img src="assets/icon.png" alt="" width="72" height="72" />
         <div>
           <h1>MANGALOS</h1>
           <p id="version"></p>
         </div>
       </header>
 
-      <section class="panel" id="status-panel">
+      <section class="panel" id="lang-panel" hidden>
+        <h2 id="lang-title"></h2>
+        <div id="langs"></div>
+      </section>
+
+      <section class="panel" id="status-panel" hidden>
         <p id="status"></p>
         <div id="bar" hidden><div id="fill"></div></div>
         <p id="detail"></p>
+        <p id="dub" class="hint"></p>
         <div class="actions">
           <button id="play" class="primary" hidden></button>
           <button id="retry" hidden></button>
         </div>
       </section>
 
-      <section class="panel small" id="voices-panel" hidden>
-        <h2 id="voices-title"></h2>
-        <div id="voices"></div>
-        <p id="voices-hint" class="hint"></p>
-      </section>
-
       <footer>
+        <button id="lang" class="link"></button>
         <button id="web" class="link"></button>
         <button id="repair" class="link"></button>
       </footer>
