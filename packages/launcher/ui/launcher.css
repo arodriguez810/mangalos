@@ -1,57 +1,157 @@
-/* El lanzador con las piezas de tinta del juego (packages/game/public/ui/ink): el panel por border-image con los
-   mismos cortes que `INK_SLICES` (32/30), los botones con el suyo (16/6) y la ilustracion de un mapa de fondo. */
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #070a18; color: #fff; font-family: Verdana, 'Segoe UI', sans-serif; overflow: hidden; }
-body { -webkit-user-select: none; user-select: none; }
-
-#backdrop { position: fixed; inset: -4%; background-size: cover; background-position: center; image-rendering: pixelated; filter: saturate(1.05); animation: drift 40s ease-in-out infinite alternate; }
-#shade { position: fixed; inset: 0; background: linear-gradient(100deg, rgba(7, 10, 24, 0.92) 0%, rgba(7, 10, 24, 0.7) 45%, rgba(7, 10, 24, 0.15) 100%); }
-@keyframes drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.06) translate(-1.5%, 1%); } }
-
-#launcher { position: relative; height: 100%; max-width: 560px; padding: max(28px, env(safe-area-inset-top)) 32px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
-/* El logo, como el de la web: letra gruesa con contorno de tinta y sombra magenta, siempre arriba (14-dic). */
-header { display: flex; align-items: center; gap: 16px; flex: none; }
-header img { width: 72px; height: 72px; image-rendering: auto; filter: drop-shadow(0 3px 0 #0a0614); }
-h1 { margin: 0; font: 900 46px/1 Verdana, 'Arial Black', sans-serif; letter-spacing: 2px; color: #fff; transform: skew(-6deg);
-  text-shadow: -2px -2px 0 #0a0614, 2px -2px 0 #0a0614, -2px 2px 0 #0a0614, 2px 2px 0 #0a0614, 5px 5px 0 #e0399b, 7px 7px 0 #0a0614; }
-#version { margin: 2px 0 0; color: #8fe6ff; font-size: 12px; }
-
-.panel { border-style: solid; border-width: 30px 32px; border-image: url('assets/panel.png') 30 32 fill / 30px 32px stretch; image-rendering: pixelated; padding: 4px 6px; margin: 0 -10px; }
-.panel.small { border-width: 24px 26px; border-image-width: 24px 26px; }
-#status { margin: 0 0 10px; font-size: 18px; font-weight: bold; text-shadow: 2px 2px 0 #0a0614; }
-#detail, .hint { margin: 8px 0 0; color: #a8b4dc; font-size: 12px; line-height: 1.45; min-height: 1em; }
-h2 { margin: 0 0 8px; font-size: 13px; color: #8fe6ff; text-transform: uppercase; letter-spacing: 1px; }
-
-#bar { height: 14px; background: #080c1e; border: 2px solid #3a4a78; position: relative; overflow: hidden; }
-#fill { position: absolute; inset: 0 auto 0 0; width: 0; background: repeating-linear-gradient(-45deg, #38d0ff 0 8px, #2bb4e0 8px 16px); transition: width 0.25s linear; animation: stripes 0.8s linear infinite; }
-@keyframes stripes { from { background-position: 0 0; } to { background-position: 22.6px 0; } }
-
-.actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-button { font: inherit; font-weight: bold; font-size: 15px; color: #140a1e; cursor: pointer; min-height: 44px; min-width: 120px; padding: 0 22px;
-  border-style: solid; border-width: 6px 16px; border-image: url('assets/button.png') 6 16 fill / 6px 16px stretch; background: none; image-rendering: pixelated; }
-/* El principal, solido y con contorno: la letra blanca sobre la pieza clara no se leia (14-dic). */
-button.primary { color: #fff; text-shadow: 2px 2px 0 #0a0614; border: 3px solid #0a0614; border-image: none; background: #d42f8c;
-  box-shadow: 4px 4px 0 #0a0614, inset 0 -4px 0 rgba(0, 0, 0, 0.25); transform: skew(-6deg); font-size: 17px; }
-button:hover, button:focus-visible { transform: translateY(-1px) skew(-3deg); outline: none; filter: brightness(1.12); }
-button.primary:hover, button.primary:focus-visible { transform: translateY(-1px) skew(-6deg); background: #ec44a2; filter: none; outline: 2px solid #fff; outline-offset: 2px; }
-button:active { transform: translateY(1px); }
-button.link { border: 0; min-width: 0; min-height: 36px; padding: 0 4px; color: #a8b4dc; font-size: 12px; font-weight: normal; text-decoration: underline; text-underline-offset: 3px; }
-button.link:hover { color: #fff; transform: none; filter: none; }
-
-#langs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-#langs button { min-width: 0; width: 100%; }
-#langs button.current { color: #0b5a7a; text-decoration: underline; text-underline-offset: 4px; }
-#dub { color: #8fe6ff; }
-
-footer { margin-top: auto; display: flex; gap: 18px; }
-#ask { position: fixed; inset: 0; background: rgba(4, 6, 16, 0.75); display: grid; place-items: center; padding: 20px; }
-#ask .panel { max-width: 420px; }
+/* El lanzador, a pantalla completa (27-dic: "los botones y el loading, todo debe adaptarse a la pantalla"). Todo se mide en
+   `--u`, que es un 1/72 del alto (o 1/128 del ancho) de la ventana: a 4K los botones crecen con ella y en una ventana
+   pequena hay un minimo legible. De pie (el movil) la medida sale del ancho y la franja de abajo se apila. */
+:root {
+  --u: max(7px, min(100vw / 128, 100vh / 72));
+  --ink: #0a0614;
+  --pink: #e0399b;
+  --cyan: #38d0ff;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
+html, body { height: 100%; background: var(--ink); color: #fff; overflow: hidden; }
+body { font: 400 calc(1.7 * var(--u)) / 1.35 Verdana, 'Segoe UI', 'Noto Sans', 'Hiragino Sans', 'Malgun Gothic', 'Microsoft YaHei', sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus { outline: none; }
 
-@media (max-width: 640px), (max-height: 420px) {
-  #launcher { max-width: none; padding-left: 18px; padding-right: 18px; gap: 10px; }
-  h1 { font-size: 32px; }
-  header img { width: 52px; height: 52px; }
-  #launcher { overflow-y: auto; }
-  #shade { background: linear-gradient(180deg, rgba(7, 10, 24, 0.55) 0%, rgba(7, 10, 24, 0.92) 55%); }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.35s; image-rendering: pixelated; }
+.scene-ready #scene { opacity: 1; }
+/* Solo un velo arriba para el logo: la escena se ve entera. */
+#shade { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(10, 6, 20, 0.62) 0, rgba(10, 6, 20, 0) 30%); }
+
+/* --- El logo --- */
+#brand { position: fixed; left: calc(3 * var(--u) + var(--safe-l)); top: calc(2.4 * var(--u) + var(--safe-t)); display: flex; align-items: center; gap: calc(1.4 * var(--u)); animation: from-left 0.5s 0.1s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+#brand img { width: calc(9.5 * var(--u)); height: calc(9.5 * var(--u)); filter: drop-shadow(0 calc(0.4 * var(--u)) 0 var(--ink)); }
+h1 { --o: calc(0.28 * var(--u)); font: 900 calc(6.8 * var(--u)) / 1 Verdana, 'Arial Black', sans-serif; letter-spacing: calc(0.25 * var(--u)); transform: skew(-7deg);
+  text-shadow: calc(-1 * var(--o)) calc(-1 * var(--o)) 0 var(--ink), var(--o) calc(-1 * var(--o)) 0 var(--ink), calc(-1 * var(--o)) var(--o) 0 var(--ink), var(--o) var(--o) 0 var(--ink),
+    calc(2.4 * var(--o)) calc(2.4 * var(--o)) 0 var(--pink), calc(3.4 * var(--o)) calc(3.4 * var(--o)) 0 var(--ink); }
+#version { margin-top: calc(1 * var(--u)); font-size: calc(1.35 * var(--u)); color: #dff6ff; text-shadow: 0 0 calc(0.5 * var(--u)) var(--ink), 0 1px 0 var(--ink); min-height: 1.35em; }
+
+#brand { z-index: 5; }
+#ask { z-index: 6; }
+
+/* --- Los botones de arriba: idioma, web, reparar, pantalla completa y salir --- */
+#tools { position: fixed; right: calc(2.4 * var(--u) + var(--safe-r)); top: calc(2.8 * var(--u) + var(--safe-t)); display: flex; gap: calc(0.9 * var(--u)); animation: from-right 0.5s 0.2s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.tool { display: flex; align-items: center; justify-content: center; gap: calc(0.8 * var(--u)); min-width: calc(5.2 * var(--u)); height: calc(5.2 * var(--u)); padding: 0 calc(1.1 * var(--u));
+  background: rgba(10, 6, 20, 0.86); box-shadow: inset 0 calc(-0.35 * var(--u)) 0 var(--cyan); transform: skew(-9deg); transition: background 0.12s, transform 0.12s; font-weight: 700; font-size: calc(1.55 * var(--u)); white-space: nowrap; }
+.tool > * { transform: skew(9deg); }
+.tool svg { width: calc(2.8 * var(--u)); height: calc(2.8 * var(--u)); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* El nombre de cada uno sale al pasar por encima; el del idioma, siempre. */
+.tool:not(.wide) span { position: absolute; right: 0; top: calc(100% + 0.6 * var(--u)); padding: calc(0.5 * var(--u)) calc(1 * var(--u)); background: var(--ink); font-size: calc(1.4 * var(--u)); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.tool:hover, .tool:focus-visible { background: var(--pink); box-shadow: inset 0 calc(-0.35 * var(--u)) 0 #fff; transform: skew(-9deg) translateY(calc(-0.3 * var(--u))); }
+.tool:hover span, .tool:focus-visible span { opacity: 1; }
+.tool:disabled { opacity: 0.4; pointer-events: none; }
+
+/* --- La franja de abajo --- */
+#dock { position: fixed; left: 0; right: 0; bottom: 0; min-height: calc(15.5 * var(--u) + var(--safe-b)); display: flex; align-items: center; gap: calc(3 * var(--u));
+  padding: calc(2.6 * var(--u)) calc(4 * var(--u) + var(--safe-r)) calc(1.4 * var(--u) + var(--safe-b)) calc(3.4 * var(--u) + var(--safe-l)); isolation: isolate; animation: from-below 0.45s 0.15s cubic-bezier(0.2, 1.1, 0.4, 1) both; }
+/* Tinta con el borde de arriba en diagonal y dos filos de color, como los carteles del juego. */
+#dock::before, #dock::after { content: ''; position: absolute; inset: 0; z-index: -1; }
+#dock::before { background: linear-gradient(90deg, var(--pink) 0 55%, var(--cyan)); clip-path: polygon(0 0, 100% calc(2 * var(--u)), 100% 100%, 0 100%); }
+#dock::after { background: linear-gradient(100deg, #1b0f33 0, #0d0820 50%, #0a0614); clip-path: polygon(0 calc(0.6 * var(--u)), 100% calc(2.5 * var(--u)), 100% 100%, 0 100%); }
+#dock.loading { padding-bottom: calc(4.4 * var(--u) + var(--safe-b)); }
+
+#me { flex: none; max-width: 32%; padding-right: calc(3 * var(--u)); border-right: calc(0.3 * var(--u)) solid rgba(255, 255, 255, 0.16); }
+#me-name { font-weight: 900; font-size: calc(3 * var(--u)); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: skew(-5deg); transform-origin: left; }
+#me-facts { display: flex; flex-wrap: wrap; gap: calc(0.5 * var(--u)) calc(1.5 * var(--u)); margin-top: calc(0.6 * var(--u)); color: #c9d4f5; font-size: calc(1.5 * var(--u)); }
+#me-facts b { color: #ffe45c; }
+#info { flex: 1; min-width: 0; }
+#status { font-weight: 700; font-size: calc(2.3 * var(--u)); line-height: 1.2; }
+#detail { margin-top: calc(0.5 * var(--u)); color: #b9c4ea; font-size: calc(1.6 * var(--u)); font-variant-numeric: tabular-nums; }
+#detail:empty { display: none; }
+#actions { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: calc(1.8 * var(--u)); max-width: 48%; }
+#percent { font: 900 calc(7.4 * var(--u)) / 0.9 Verdana, 'Arial Black', sans-serif; transform: skew(-9deg); font-variant-numeric: tabular-nums; text-shadow: calc(0.45 * var(--u)) calc(0.45 * var(--u)) 0 var(--pink); }
+
+.primary, .second { position: relative; font-weight: 900; transform: skew(-9deg); transition: transform 0.12s, background 0.12s; }
+.primary { min-width: calc(24 * var(--u)); min-height: calc(8.6 * var(--u)); padding: calc(1 * var(--u)) calc(3 * var(--u)); font-size: calc(4 * var(--u)); line-height: 1.05; background: var(--pink); color: #fff;
+  box-shadow: calc(0.6 * var(--u)) calc(0.6 * var(--u)) 0 #000, inset 0 calc(-0.7 * var(--u)) 0 rgba(0, 0, 0, 0.24); text-shadow: calc(0.25 * var(--u)) calc(0.25 * var(--u)) 0 var(--ink); }
+.primary.long { font-size: calc(2.2 * var(--u)); }
+.second { min-height: calc(6.2 * var(--u)); padding: calc(0.8 * var(--u)) calc(2.4 * var(--u)); font-size: calc(1.9 * var(--u)); background: #f2f4ff; color: #1b0f33; box-shadow: calc(0.45 * var(--u)) calc(0.45 * var(--u)) 0 #000; }
+.primary:hover, .primary:focus-visible { background: #ff55b4; transform: skew(-9deg) scale(1.05); }
+.second:hover, .second:focus-visible { background: #fff; transform: skew(-9deg) scale(1.05); }
+.primary:focus-visible, .second:focus-visible, #langs button:focus-visible { outline: calc(0.35 * var(--u)) solid #fff; outline-offset: calc(0.35 * var(--u)); }
+.primary:active, .second:active { transform: skew(-9deg) scale(0.97); }
+#play:not([hidden]) { animation: call 1.9s 1s ease-in-out infinite; }
+#play:hover, #play:focus-visible { animation-play-state: paused; }
+
+/* La carga: de lado a lado de la pantalla, por tramos de energia como el cargando del juego. */
+#bar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(2.8 * var(--u) + var(--safe-b)); background: #050310; }
+#fill { height: 100%; width: 100%; transform-origin: left; clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); transition: clip-path 0.25s linear;
+  background: linear-gradient(90deg, var(--pink), #ff8a5c 45%, #ffe45c 70%, var(--cyan)); }
+#bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(105deg, transparent 0 calc(1.5 * var(--u)), #050310 calc(1.5 * var(--u)) calc(1.9 * var(--u))); }
+/* Colocando ficheros: no se sabe cuanto falta, un brillo que la recorre. */
+#bar.endless #fill { clip-path: none; animation: sweep 1.3s linear infinite; background: linear-gradient(90deg, #1b0f33 0 30%, var(--cyan) 50%, #1b0f33 70%) 0 0 / 200% 100%; }
+
+/* --- El idioma: toda la pantalla --- */
+#lang-panel { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: calc(2.6 * var(--u)); background: rgba(10, 6, 20, 0.72);
+  padding: calc(15 * var(--u) + var(--safe-t)) calc(5 * var(--u)) calc(4 * var(--u) + var(--safe-b)); animation: fade 0.2s both; }
+#lang-panel h2 { font-weight: 900; font-size: calc(3.6 * var(--u)); line-height: 1.15; text-align: center; transform: skew(-7deg); text-shadow: calc(0.35 * var(--u)) calc(0.35 * var(--u)) 0 var(--pink); }
+#langs { display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(1.7 * var(--u)); width: min(100%, calc(112 * var(--u))); }
+#langs button { display: flex; align-items: center; justify-content: center; gap: calc(0.8 * var(--u)); min-height: calc(9 * var(--u)); font-weight: 900; font-size: calc(2.2 * var(--u)); background: #f2f4ff; color: #1b0f33; transform: skew(-9deg);
+  box-shadow: calc(0.5 * var(--u)) calc(0.5 * var(--u)) 0 #000, inset 0 calc(-0.7 * var(--u)) 0 var(--cyan); transition: transform 0.12s; animation: pop 0.3s calc(var(--i) * 25ms) both; }
+#langs button svg { width: calc(2.2 * var(--u)); height: calc(2.2 * var(--u)); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+#langs button.current { background: #ffe45c; box-shadow: calc(0.5 * var(--u)) calc(0.5 * var(--u)) 0 #000, inset 0 calc(-0.7 * var(--u)) 0 var(--pink); }
+#langs button:hover, #langs button:focus-visible { transform: skew(-9deg) scale(1.06); background: var(--pink); color: #fff; }
+#dub { color: #dff6ff; font-size: calc(1.7 * var(--u)); text-align: center; min-height: 1.35em; }
+
+#ask { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10, 6, 20, 0.78); padding: calc(3 * var(--u)); }
+#ask .box { max-width: calc(66 * var(--u)); padding: calc(4 * var(--u)); background: linear-gradient(100deg, #24143f, #0d0820); box-shadow: 0 calc(-0.6 * var(--u)) 0 var(--pink), 0 calc(0.6 * var(--u)) 0 var(--cyan); animation: pop 0.22s both; }
+#ask-text { font-weight: 700; font-size: calc(2.4 * var(--u)); line-height: 1.3; }
+#ask .box div { display: flex; justify-content: flex-end; align-items: center; gap: calc(2.4 * var(--u)); margin-top: calc(3 * var(--u)); }
+#ask .primary { min-width: calc(14 * var(--u)); min-height: calc(6.2 * var(--u)); font-size: calc(2.2 * var(--u)); }
+#ask .second { min-width: calc(14 * var(--u)); }
+
+/* Eligiendo idioma solo se ve la rejilla (y el logo). */
+.choosing #dock > *, .choosing #tools { visibility: hidden; }
+
+@keyframes from-left { from { transform: translateX(-60%); opacity: 0; } }
+@keyframes from-right { from { transform: translateX(60%); opacity: 0; } }
+@keyframes from-below { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: skew(-9deg) scale(0.8); } }
+@keyframes call { 0%, 100% { box-shadow: calc(0.6 * var(--u)) calc(0.6 * var(--u)) 0 #000, inset 0 calc(-0.7 * var(--u)) 0 rgba(0, 0, 0, 0.24), 0 0 0 0 rgba(255, 255, 255, 0.55); } 60% { box-shadow: calc(0.6 * var(--u)) calc(0.6 * var(--u)) 0 #000, inset 0 calc(-0.7 * var(--u)) 0 rgba(0, 0, 0, 0.24), 0 0 0 calc(1.3 * var(--u)) rgba(255, 255, 255, 0); } }
+@keyframes sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* Ventana apaisada y baja (un movil tumbado, la ventana minima): los de arriba solo con icono y el logo algo menor. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #brand img { width: calc(7.4 * var(--u)); height: calc(7.4 * var(--u)); }
+  h1 { font-size: calc(5 * var(--u)); }
+  #lang-panel { padding-top: calc(11 * var(--u) + var(--safe-t)); gap: calc(1.8 * var(--u)); }
+  #langs { gap: calc(1.4 * var(--u)); }
+  #langs button { min-height: calc(7.4 * var(--u)); font-size: calc(1.9 * var(--u)); }
+}
+
+/* De pie: la medida sale del ancho y la franja se apila, con el boton de lado a lado. */
+@media (orientation: portrait) {
+  :root { --u: max(5px, min(100vw / 52, 100vh / 92)); }
+  body { font-size: calc(1.9 * var(--u)); }
+  #brand { left: calc(2.4 * var(--u)); }
+  #brand img { width: calc(7.6 * var(--u)); height: calc(7.6 * var(--u)); }
+  h1 { font-size: calc(5 * var(--u)); }
+  #tools { top: calc(13.5 * var(--u) + var(--safe-t)); left: calc(2.8 * var(--u)); right: auto; }
+  .tool:not(.wide) span { right: auto; left: 0; }
+  .tool { min-width: calc(6 * var(--u)); height: calc(6 * var(--u)); font-size: calc(1.9 * var(--u)); }
+  #dock { flex-direction: column; align-items: stretch; gap: calc(1.8 * var(--u)); padding: calc(4 * var(--u)) calc(3.4 * var(--u)) calc(3 * var(--u) + var(--safe-b)); }
+  #dock.loading { padding-bottom: calc(6 * var(--u) + var(--safe-b)); }
+  #me { max-width: none; padding: 0 0 calc(1.6 * var(--u)); border-right: 0; border-bottom: calc(0.3 * var(--u)) solid rgba(255, 255, 255, 0.16); }
+  #me-facts { font-size: calc(1.8 * var(--u)); }
+  #info { flex: none; }
+  #detail { font-size: calc(1.8 * var(--u)); }
+  #actions { max-width: none; flex-direction: column-reverse; align-items: stretch; }
+  .primary { min-width: 0; }
+  #percent { text-align: right; }
+  #bar { height: calc(3.4 * var(--u) + var(--safe-b)); }
+  #lang-panel { padding: calc(14 * var(--u) + var(--safe-t)) calc(4 * var(--u)) calc(4 * var(--u) + var(--safe-b)); }
+  #langs { grid-template-columns: repeat(2, 1fr); gap: calc(2 * var(--u)); }
+  #langs button { min-height: calc(7.4 * var(--u)); font-size: calc(2.4 * var(--u)); }
+  #dub { font-size: calc(2 * var(--u)); }
+  #ask .box { max-width: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

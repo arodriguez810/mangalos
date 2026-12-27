@@ -11,6 +11,12 @@
 //!   busca en el indice instalado y se sirve su objeto, descomprimido si va en gzip y por rangos si se pide asi. El
 //!   juego corre en ese origen, asi que sus rutas absolutas funcionan igual que en la web.
 //!
+//! Ademas guarda lo que el juego le cuenta al lanzador (27-dic): **tu personaje y tu equipo** (`save_card`, para pintarlos en
+//! su portada) y los **ajustes** comunes (`set_settings`: el idioma, sea cual sea el sitio donde se eligio, y la pantalla
+//! completa). Van en `profile/`, aparte de `content/`, para que Reparar no los borre. El juego puede llamar a estas ordenes
+//! porque Tauri da por local toda pagina de un protocolo registrado aqui (`is_local_url`); un juego anterior no las llama y
+//! un lanzador anterior no las tiene, y en los dos casos no pasa nada.
+//!
 //! Lo que el juego pide a `/api` no llega aqui: lo contesta el propio juego desde el contenido
 //! (`packages/game/src/content/router.ts`).
 
@@ -413,6 +419,90 @@ async fn clear_content(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Tope de la ficha del jugador: su dibujo y las hojas de reposo de seis Pokemon caben de sobra.
+const MAX_CARD: usize = 12 * 1024 * 1024;
+
+fn profile_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("profile");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// Escribe entero o nada: si se corta a medias queda lo de antes.
+fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+fn read_settings(app: &AppHandle) -> serde_json::Map<String, serde_json::Value> {
+    profile_dir(app)
+        .ok()
+        .and_then(|dir| std::fs::read(dir.join("settings.json")).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn merge_settings(app: &AppHandle, change: serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
+    let mut all = read_settings(app);
+    all.extend(change);
+    write_whole(&profile_dir(app)?.join("settings.json"), &serde_json::to_vec(&all).map_err(|e| e.to_string())?)
+}
+
+/// El juego deja aqui la ficha de quien juega (nombre, nivel, su dibujo y su equipo) para la portada del lanzador.
+#[tauri::command]
+async fn save_card(app: AppHandle, card: String) -> Result<(), String> {
+    if card.len() > MAX_CARD {
+        return Err("ficha demasiado grande".into());
+    }
+    serde_json::from_str::<serde::de::IgnoredAny>(&card).map_err(|e| e.to_string())?;
+    write_whole(&profile_dir(&app)?.join("card.json"), card.as_bytes())
+}
+
+/// La ficha guardada, o nada si aun no se ha jugado.
+#[tauri::command]
+async fn read_card(app: AppHandle) -> Result<Option<String>, String> {
+    Ok(std::fs::read_to_string(profile_dir(&app)?.join("card.json")).ok())
+}
+
+/// Lo que comparten el lanzador y el juego (`lang`, `fullscreen`).
+#[tauri::command]
+async fn get_settings(app: AppHandle) -> serde_json::Map<String, serde_json::Value> {
+    read_settings(&app)
+}
+
+/// El idioma elegido, en el lanzador o dentro del juego: manda el ultimo.
+#[tauri::command]
+async fn set_language(app: AppHandle, lang: String) -> Result<(), String> {
+    if !valid_name(&lang) || lang.len() > 8 {
+        return Err("idioma no valido".into());
+    }
+    merge_settings(&app, serde_json::Map::from_iter([("lang".to_string(), lang.into())]))
+}
+
+/// Pasa a pantalla completa o vuelve a la ventana (y lo recuerda). En el movil no hay ventana: siempre `false`.
+#[tauri::command]
+async fn toggle_fullscreen(app: AppHandle, window: tauri::WebviewWindow) -> Result<bool, String> {
+    #[cfg(desktop)]
+    {
+        let on = !window.is_fullscreen().map_err(|e| e.to_string())?;
+        window.set_fullscreen(on).map_err(|e| e.to_string())?;
+        merge_settings(&app, serde_json::Map::from_iter([("fullscreen".to_string(), on.into())]))?;
+        Ok(on)
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, window);
+        Ok(false)
+    }
+}
+
+/// Cierra la aplicacion (a pantalla completa no hay boton de cerrar).
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
 /// La direccion del juego en el protocolo `game://` (en Windows y Android las webviews lo llaman `http://game.localhost`).
 #[tauri::command]
 fn game_url() -> String {
@@ -453,8 +543,25 @@ pub fn run() {
             installed_info,
             fetch_manifest,
             clear_content,
-            game_url
+            game_url,
+            save_card,
+            read_card,
+            get_settings,
+            set_language,
+            toggle_fullscreen,
+            quit
         ])
+        .setup(|app| {
+            // Quien lo dejo a pantalla completa lo vuelve a abrir asi (si no, maximizado: `tauri.conf.json`).
+            #[cfg(desktop)]
+            if read_settings(app.handle()).get("fullscreen").and_then(|v| v.as_bool()).unwrap_or(false) {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_fullscreen(true);
+                }
+            }
+            let _ = app;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("no se pudo arrancar el lanzador");
 }

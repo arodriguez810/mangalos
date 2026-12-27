@@ -8,6 +8,9 @@
  * se baja ninguno). Una version nueva del juego se pide actualizar antes de jugar, y un lanzador nuevo tambien
  * (`downloads.json` de la web dice cual es el ultimo).
  *
+ * El idioma lo comparte con el juego (27-dic): manda el ultimo elegido, aqui o dentro del juego (`get_settings`,
+ * `set_language` de Rust). El fondo, con el jugador y su equipo, es de `scene.js`.
+ *
  * Sin red: si ya hay algo instalado se juega con eso; si no, se explica que la primera vez hace falta internet.
  * En el movil es lo mismo: la app se baja de la tienda y el resto, al abrirla.
  */
@@ -18,6 +21,7 @@
   const LANGS = window.LAUNCHER_LANGUAGES;
   const DUBBED = ['es', 'en', 'es-do'];
   const $ = (id) => document.getElementById(id);
+  const scene = window.LauncherScene;
 
   // --- Idioma ----------------------------------------------------------------------
   const LANG_KEY = 'launcher.lang';
@@ -31,7 +35,9 @@
     const short = wanted.slice(0, 2);
     return window.LAUNCHER_TEXTS[short] ? short : 'en';
   };
-  let lang = storedLang() ?? guessLang();
+  /** El elegido la ultima vez, aqui o dentro del juego; null la primera vez. */
+  let chosen = storedLang();
+  let lang = chosen ?? guessLang();
   let texts = window.LAUNCHER_TEXTS[lang];
   const t = (key, vars = {}) => (texts[key] ?? window.LAUNCHER_TEXTS.es[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
   const langName = (code) => LANGS.find(([each]) => each === code)?.[1] ?? code;
@@ -44,35 +50,84 @@
     return m > 0 ? `${m} min` : `${Math.ceil(seconds)} s`;
   };
 
-  // El fondo: la ilustracion de un mapa del juego, una distinta cada vez.
-  const backgrounds = ['casa', 'gimnasio-bicho', 'ruta-9', 'chic-city', 'draco-city', 'dimension-legendaria'];
-  $('backdrop').style.backgroundImage = `url('assets/bg-${backgrounds[Math.floor(Math.random() * backgrounds.length)]}.webp')`;
+  const useLang = (code) => {
+    lang = code;
+    texts = window.LAUNCHER_TEXTS[code] ?? window.LAUNCHER_TEXTS.en;
+  };
+  const setLang = (code) => {
+    useLang(code);
+    chosen = code;
+    localStorage.setItem(LANG_KEY, code);
+    void invoke('set_language', { lang: code }).catch(() => undefined);
+  };
 
+  /** La ficha de quien juega, que deja el juego (`launcher-link.ts`); null si aun no se ha jugado. */
+  let card = null;
+  let fullscreen = false;
+
+  const label = (id, text) => {
+    $(id).querySelector('span').textContent = text;
+    $(id).setAttribute('aria-label', text);
+  };
+  const fact = (name, value) => {
+    const el = document.createElement('span');
+    const strong = document.createElement('b');
+    strong.textContent = value;
+    el.append(`${name} `, strong);
+    return el;
+  };
   function paintTexts() {
     document.documentElement.lang = lang;
-    $('web').textContent = t('web');
-    $('repair').textContent = t('repair');
-    $('lang').textContent = t('language', { name: langName(lang) });
-    $('lang-title').textContent = t('chooseLang');
-    $('dub').textContent = DUBBED.includes(lang) ? t('dubbed', { name: langName(lang) }) : t('noDub');
+    label('lang', langName(lang));
+    label('web', t('web'));
+    label('repair', t('repair'));
+    label('full', t(fullscreen ? 'windowed' : 'fullscreen'));
+    label('exit', t('exit'));
+    paintLangHint(lang);
+    $('me').hidden = !card?.name || !$('percent').hidden;
+    if (card?.name) {
+      $('me-name').textContent = card.name;
+      $('me-facts').replaceChildren(fact(t('level'), card.level), fact(t('badges'), `${card.badges}/18`), fact(t('pearls'), `${card.pearls}/9`));
+    }
+  }
+  /** El titulo y la nota del selector, en el idioma que se esta mirando. */
+  function paintLangHint(code) {
+    const words = window.LAUNCHER_TEXTS[code] ?? texts;
+    $('lang-title').textContent = words.chooseLang;
+    $('dub').textContent = DUBBED.includes(code) ? words.dubbed.replace('{name}', langName(code)) : words.noDub;
   }
 
   const status = (text, detail = '') => {
     $('status').textContent = text;
     $('detail').textContent = detail;
+    scene.refit();
   };
+  /** La barra de lado a lado y su porcentaje: null la quita y 'endless' es "no se sabe cuanto falta". */
   const showBar = (fraction) => {
-    $('bar').hidden = fraction === null;
-    if (fraction !== null) $('fill').style.width = `${Math.max(0, Math.min(1, fraction)) * 100}%`;
+    const on = fraction !== null;
+    const known = typeof fraction === 'number';
+    $('bar').hidden = !on;
+    $('dock').classList.toggle('loading', on);
+    $('bar').classList.toggle('endless', on && !known);
+    $('percent').hidden = !known;
+    $('me').hidden = known || !card?.name;
+    if (known) {
+      const percent = Math.max(0, Math.min(1, fraction)) * 100;
+      $('fill').style.setProperty('--p', `${percent}%`);
+      $('percent').textContent = `${Math.floor(percent)}%`;
+    }
   };
   const button = (id, text, onClick) => {
     const el = $(id);
     el.hidden = !text;
     if (text) {
       el.textContent = text;
+      el.classList.toggle('long', text.length > 11);
       el.onclick = onClick;
-      el.focus();
+      // El foco se queda en el principal aunque Reintentar salga despues.
+      if (id === 'play' || $('play').hidden) el.focus();
     }
+    scene.refit();
   };
   const ask = (text) =>
     new Promise((resolve) => {
@@ -88,22 +143,30 @@
   /** El selector de idioma: la primera vez sale solo, y despues desde el pie. */
   function chooseLanguage() {
     return new Promise((resolve) => {
-      $('status-panel').hidden = true;
+      const done = (code) => {
+        if (code) setLang(code);
+        $('lang-panel').hidden = true;
+        document.body.classList.remove('choosing');
+        closeLangs = null;
+        paintTexts();
+        resolve(Boolean(code));
+      };
+      // La primera vez hay que elegir; despues se puede cerrar sin cambiar nada (Esc, B o tocar fuera).
+      closeLangs = chosen ? () => done(null) : null;
+      $('lang-panel').onclick = (event) => event.target === $('lang-panel') && closeLangs?.();
       $('lang-panel').hidden = false;
+      document.body.classList.add('choosing');
       $('langs').replaceChildren(
-        ...LANGS.map(([code, name]) => {
+        ...LANGS.map(([code, name], index) => {
           const el = document.createElement('button');
-          el.textContent = name;
+          el.append(name);
+          // Un altavoz en los que tienen doblaje.
+          if (DUBBED.includes(code)) el.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9c1.5 2 1.5 4 0 6M19.5 6.5c3 4 3 7 0 11" /></svg>');
+          el.style.setProperty('--i', index);
           el.className = code === lang ? 'current' : '';
-          el.onclick = () => {
-            lang = code;
-            texts = window.LAUNCHER_TEXTS[code] ?? window.LAUNCHER_TEXTS.en;
-            localStorage.setItem(LANG_KEY, code);
-            $('lang-panel').hidden = true;
-            $('status-panel').hidden = false;
-            paintTexts();
-            resolve();
-          };
+          el.lang = code === 'es-do' ? 'es-DO' : code;
+          el.onfocus = el.onpointerenter = () => paintLangHint(code);
+          el.onclick = () => done(code);
           return el;
         }),
       );
@@ -116,6 +179,14 @@
   let manifest = null;
   let installed = null;
   let busy = false;
+  let closeLangs = null;
+  /** Bajando: ni se cambia de idioma ni se repara, y los escenarios van pasando. */
+  const setBusy = (on) => {
+    busy = on;
+    $('lang').disabled = on;
+    $('repair').disabled = on;
+    scene.show(on);
+  };
 
   /** El doblaje del idioma elegido, si lo hay y el manifiesto lo trae. */
   const voiceGroups = () => (DUBBED.includes(lang) && manifest?.groups[`voices-${lang}`] ? [`voices-${lang}`] : []);
@@ -135,13 +206,17 @@
   async function launch() {
     status(t('ready'));
     showBar(null);
+    button('play', '');
+    button('retry', '');
     const url = await invoke('game_url');
+    // La tinta tapa la pantalla y debajo entra el juego.
+    await scene.leave();
     window.location.replace(`${url}${url.includes('?') ? '&' : '?'}lang=${encodeURIComponent(lang)}`);
   }
 
   /** Baja e instala lo que falta. */
   async function install(packs) {
-    busy = true;
+    setBusy(true);
     button('play', '');
     button('retry', '');
     const total = packs.reduce((sum, pack) => sum + pack.size, 0);
@@ -170,14 +245,17 @@
       };
       await Promise.all(Array.from({ length: Math.min(config.parallel, packs.length) }, worker));
       status(t('install'));
+      showBar('endless');
       await invoke('commit_install', { manifest: manifestText, groups: wantedGroups() });
       installed = await invoke('installed_info');
-      busy = false;
+      setBusy(false);
       await launch();
     } catch (error) {
-      busy = false;
+      setBusy(false);
       showBar(null);
-      status(t('failed'), String(error));
+      // Lo tecnico va a la consola: en pantalla, solo el texto en el idioma elegido.
+      console.warn('[lanzador]', error);
+      status(t('failed'));
       button('retry', t('retry'), () => void plan());
       // Con una version vieja instalada no se deja jugar: hay que acabar la actualizacion.
       if (installed && installed.version === manifest?.version) button('play', t('play'), () => void launch());
@@ -222,19 +300,21 @@
     button('retry', '');
     button('play', '');
     status(t('checking'));
-    showBar(null);
+    showBar('endless');
     installed = await invoke('installed_info').catch(() => null);
     $('version').textContent = installed?.version ? t('version', { v: installed.version }) : '';
     try {
       manifestText = await invoke('fetch_manifest', { urls: (config.manifestFrom || config.mirrors).map((base) => `${base}manifest.json`) });
       manifest = JSON.parse(manifestText);
     } catch (error) {
+      showBar(null);
       manifest = null;
       if (installed) {
         status(t('offline'));
         button('play', t('play'), () => void launch());
       } else {
-        status(t('firstNeedsNet'), String(error));
+        console.warn('[lanzador]', error);
+        status(t('firstNeedsNet'));
       }
       button('retry', t('retry'), () => void plan());
       return;
@@ -242,6 +322,7 @@
     // Un lanzador nuevo se pide antes que nada: el contenido nuevo puede necesitarlo.
     const update = await launcherUpdate();
     if (update) {
+      showBar(null);
       status(t('newLauncher', { v: update.version }), t('mustLauncher'));
       button('play', t('getLauncher'), () => tauri.opener?.openUrl(update.url).catch(() => window.open(update.url, '_blank')));
       button('retry', t('retry'), () => void plan());
@@ -249,6 +330,7 @@
     }
     $('version').textContent = t('version', { v: manifest.version });
     const packs = await neededPacks();
+    showBar(null);
     const sameGroups = installed && JSON.stringify([...installed.groups].sort()) === JSON.stringify([...wantedGroups()].sort());
     if (packs.length === 0 && installed?.version === manifest.version && sameGroups) {
       status(t('ready'));
@@ -272,7 +354,7 @@
     }
     // En el movil, la primera vez se avisa del tamano antes de empezar (datos moviles); despues, y en el ordenador, sin preguntar.
     if (mobile && !installed) {
-      status(t('download'), t('wifi', { mb: mb(total) }));
+      status(t('wifi', { mb: mb(total) }));
       button('play', t('start'), () => void install(packs));
       return;
     }
@@ -288,17 +370,88 @@
   };
   $('lang').onclick = async () => {
     if (busy) return;
-    await chooseLanguage();
-    await plan();
+    if (await chooseLanguage()) await plan();
+    else $('play').focus();
   };
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !$('play').hidden && document.activeElement?.tagName !== 'BUTTON') $('play').click();
-  });
+  $('full').onclick = async () => {
+    fullscreen = Boolean(await invoke('toggle_fullscreen').catch(() => fullscreen));
+    paintTexts();
+  };
+  $('exit').onclick = () => void invoke('quit').catch(() => undefined);
 
-  paintTexts();
+  // --- Teclado y mando: el foco se mueve al boton que haya en esa direccion ------------------------
+  const layer = () => (!$('ask').hidden ? $('ask') : !$('lang-panel').hidden ? $('langs') : document);
+  const reachable = () => [...layer().querySelectorAll('button')].filter((el) => !el.disabled && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden');
+  function moveFocus(dx, dy) {
+    const all = reachable();
+    const from = all.includes(document.activeElement) ? document.activeElement : null;
+    if (!from) return void (all.includes($('play')) ? $('play') : all[0])?.focus();
+    const at = from.getBoundingClientRect();
+    const center = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+    const [x, y] = center(at);
+    let best = null;
+    for (const el of all) {
+      if (el === from) continue;
+      const [ex, ey] = center(el.getBoundingClientRect());
+      const along = (ex - x) * dx + (ey - y) * dy;
+      const aside = Math.abs((ex - x) * dy) + Math.abs((ey - y) * dx);
+      if (along <= 4) continue;
+      const score = along + aside * 2;
+      if (!best || score < best.score) best = { el, score };
+    }
+    best?.el.focus();
+  }
+  const goBack = () => {
+    if (!$('ask').hidden) $('ask-no').click();
+    else closeLangs?.();
+  };
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  document.addEventListener('keydown', (event) => {
+    if (ARROWS[event.key]) {
+      event.preventDefault();
+      moveFocus(...ARROWS[event.key]);
+    } else if (event.key === 'Escape') goBack();
+    else if (event.key === 'F11' && !event.repeat && !mobile) {
+      event.preventDefault();
+      $('full').click();
+    } else if (event.key === 'Enter' && !$('play').hidden && document.activeElement?.tagName !== 'BUTTON' && layer() === document) $('play').click();
+  });
+  let held = '';
+  let repeatAt = 0;
+  setInterval(() => {
+    const pad = [...(navigator.getGamepads?.() ?? [])].find((each) => each?.connected && (each.buttons.some((b) => b.pressed) || each.axes.slice(0, 2).some((a) => Math.abs(a) > 0.6)));
+    if (!pad) return void (held = '');
+    const on = (i) => pad.buttons[i]?.pressed;
+    const [ax = 0, ay = 0] = pad.axes;
+    const now = on(0) ? 'ok' : on(1) ? 'back' : on(14) || ax < -0.6 ? 'left' : on(15) || ax > 0.6 ? 'right' : on(12) || ay < -0.6 ? 'up' : on(13) || ay > 0.6 ? 'down' : '';
+    const again = now === held;
+    if (!now || (again && (performance.now() < repeatAt || now === 'ok' || now === 'back'))) return void (held = now);
+    held = now;
+    repeatAt = performance.now() + (again ? 130 : 380);
+    if (now === 'ok') reachable().includes(document.activeElement) ? document.activeElement.click() : moveFocus(0, 0);
+    else if (now === 'back') goBack();
+    else moveFocus(...{ left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[now]);
+  }, 40);
+
   void (async () => {
-    if (!storedLang()) await chooseLanguage();
-    $('status-panel').hidden = false;
+    const [settings, saved] = await Promise.all([invoke('get_settings').catch(() => null), invoke('read_card').catch(() => null)]);
+    // El idioma de la ultima vez, lo eligiera aqui o dentro del juego.
+    if (LANGS.some(([code]) => code === settings?.lang)) {
+      useLang(settings.lang);
+      chosen = settings.lang;
+      localStorage.setItem(LANG_KEY, chosen);
+    } else if (chosen) void invoke('set_language', { lang: chosen }).catch(() => undefined);
+    fullscreen = settings?.fullscreen === true;
+    try {
+      card = saved ? JSON.parse(saved) : null;
+    } catch {
+      card = null;
+    }
+    $('full').hidden = mobile;
+    $('exit').hidden = mobile;
+    paintTexts();
+    void scene.start(card);
+    if (!chosen) await chooseLanguage();
     await plan();
   })();
 })();
