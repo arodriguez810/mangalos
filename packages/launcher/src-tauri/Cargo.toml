@@ -32,5 +32,8 @@ percent-encoding = "2"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# Nunca `panic = "abort"` (26-dic: en el Mac el juego se cerraba solo). WebKit lanza una excepcion si se le contesta a una
+# peticion que la pagina ya cancelo (una voz cortada a medias), y `wry` la atrapa; con "abort" no se puede atrapar nada que
+# suba por codigo de Rust y se cierra la app entera.
+panic = "unwind"
 strip = true

@@ -433,7 +433,16 @@ pub fn run() {
             let path = request.uri().path().to_string();
             let range = request.headers().get(header::RANGE).and_then(|v| v.to_str().ok()).map(str::to_string);
             tauri::async_runtime::spawn_blocking(move || {
-                responder.respond(serve(&app, &path, range));
+                let response = serve(&app, &path, range);
+                // En Apple se contesta desde el hilo principal, que es donde WebKit avisa de que una peticion se cancelo: asi
+                // no puede cancelarse entre que se comprueba y se contesta (26-dic, el cierre en el Mac). Leer y
+                // descomprimir, que es lo que tarda, ya se hizo aqui.
+                #[cfg(any(target_os = "macos", target_os = "ios"))]
+                {
+                    let _ = app.run_on_main_thread(move || responder.respond(response));
+                }
+                #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+                responder.respond(response);
             });
         })
         .invoke_handler(tauri::generate_handler![
