@@ -17,6 +17,8 @@
 //! porque Tauri da por local toda pagina de un protocolo registrado aqui (`is_local_url`); un juego anterior no las llama y
 //! un lanzador anterior no las tiene, y en los dos casos no pasa nada.
 //!
+//! Y se pone al dia a si mismo (`update_launcher`, 27-dic): baja su version nueva, comprueba la firma y se vuelve a abrir.
+//!
 //! Lo que el juego pide a `/api` no llega aqui: lo contesta el propio juego desde el contenido
 //! (`packages/game/src/content/router.ts`).
 
@@ -497,6 +499,137 @@ async fn toggle_fullscreen(app: AppHandle, window: tauri::WebviewWindow) -> Resu
     }
 }
 
+/// Pone la version nueva del lanzador sin salir de el, y cuenta lo bajado con `launcher-progress`.
+///
+/// - En el ordenador lo hace el plugin de Tauri: lee `assets/launcher-update.json` de la web, baja el instalador, comprueba
+///   su firma con la clave publica de `tauri.conf.json` (la privada esta solo en el llavero de quien publica), lo pone en
+///   el sitio de este y vuelve a abrir. En Windows el instalador sale en modo pasivo y lo abre el.
+/// - En Android baja el apk y abre el instalador del sistema, que es quien puede instalar: comprueba que la firma es la
+///   misma y pregunta.
+///
+/// Si algo falla devuelve el error y la pantalla ofrece bajarlo a mano, como antes.
+#[tauri::command]
+async fn update_launcher(app: AppHandle, window: tauri::WebviewWindow, url: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_updater::UpdaterExt;
+        let _ = (window, url);
+        let updater = app.updater().map_err(|e| e.to_string())?;
+        let update = updater.check().await.map_err(|e| e.to_string())?.ok_or("la web no tiene un lanzador mas nuevo")?;
+        let progress = app.clone();
+        let mut received = 0u64;
+        let mut last = Instant::now();
+        let install = update.download_and_install(
+            move |chunk, total| {
+                received += chunk as u64;
+                if last.elapsed() > Duration::from_millis(120) {
+                    last = Instant::now();
+                    let _ = progress.emit("launcher-progress", Progress { name: "launcher".into(), received, total: total.unwrap_or(0), attempt: 0 });
+                }
+            },
+            || {},
+        );
+        tokio::time::timeout(Duration::from_secs(900), install).await.map_err(|_| "tiempo agotado".to_string())?.map_err(|e| e.to_string())?;
+        app.restart()
+    }
+    #[cfg(target_os = "android")]
+    {
+        let file = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("mangalos-lanzador.apk");
+        fetch_file(&app, &url, &file).await?;
+        android_install(&window, &file)
+    }
+    #[cfg(not(any(desktop, target_os = "android")))]
+    {
+        let _ = (app, window, url);
+        Err("aqui se actualiza desde la tienda".into())
+    }
+}
+
+/// Baja un fichero entero contando lo recibido.
+#[cfg(target_os = "android")]
+async fn fetch_file(app: &AppHandle, url: &str, file: &Path) -> Result<(), String> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let response = client()?.get(url).send().await.map_err(|e| e.to_string())?.error_for_status().map_err(|e| e.to_string())?;
+    let total = response.content_length().unwrap_or(0);
+    let mut out = std::fs::File::create(file).map_err(|e| e.to_string())?;
+    let mut stream = response.bytes_stream();
+    let mut received = 0u64;
+    let mut last = Instant::now();
+    while let Some(chunk) = tokio::time::timeout(Duration::from_secs(30), stream.next()).await.map_err(|_| "sin datos en 30 s".to_string())? {
+        let chunk = chunk.map_err(|e| e.to_string())?;
+        out.write_all(&chunk).map_err(|e| e.to_string())?;
+        received += chunk.len() as u64;
+        if last.elapsed() > Duration::from_millis(120) {
+            last = Instant::now();
+            let _ = app.emit("launcher-progress", Progress { name: "launcher".into(), received, total, attempt: 0 });
+        }
+    }
+    out.flush().map_err(|e| e.to_string())?;
+    if total > 0 && received != total {
+        return Err(format!("se corto en {received} de {total} bytes"));
+    }
+    Ok(())
+}
+
+/// Abre el instalador de Android con el apk bajado.
+#[cfg(target_os = "android")]
+fn android_install(window: &tauri::WebviewWindow, file: &Path) -> Result<(), String> {
+    let file = file.to_string_lossy().to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    window
+        .with_webview(move |webview| {
+            webview.jni_handle().exec(move |env, activity, _webview| {
+                let result = open_installer(env, activity, &file).map_err(|error| {
+                    // Una excepcion de Java sin limpiar cerraria la app al volver.
+                    let _ = env.exception_clear();
+                    error.to_string()
+                });
+                let _ = tx.send(result);
+            });
+        })
+        .map_err(|e| e.to_string())?;
+    rx.recv_timeout(Duration::from_secs(10)).map_err(|e| e.to_string())?
+}
+
+/// `startActivity(Intent(ACTION_VIEW, FileProvider.getUriForFile(...)))`. El `FileProvider` es el del proyecto que genera Tauri
+/// (`<paquete>.fileprovider`, que ya da la carpeta de cache).
+#[cfg(target_os = "android")]
+fn open_installer(env: &mut jni::JNIEnv, activity: &jni::objects::JObject, file: &str) -> jni::errors::Result<()> {
+    use jni::objects::{JClass, JObject, JString, JValue};
+    let path = env.new_string(file)?;
+    let java_file = env.new_object("java/io/File", "(Ljava/lang/String;)V", &[JValue::Object(&path)])?;
+    let package: JString = env.call_method(activity, "getPackageName", "()Ljava/lang/String;", &[])?.l()?.into();
+    let package: String = env.get_string(&package)?.into();
+    let authority = env.new_string(format!("{package}.fileprovider"))?;
+    // Las clases de la app (FileProvider es de AndroidX) no las ve `find_class` desde aqui: se piden a su cargador.
+    let loader = env.call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+    let name = env.new_string("androidx.core.content.FileProvider")?;
+    let provider: JClass = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?.into();
+    let uri = env
+        .call_static_method(
+            &provider,
+            "getUriForFile",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
+            &[JValue::Object(activity), JValue::Object(&authority), JValue::Object(&java_file)],
+        )?
+        .l()?;
+    let action = env.new_string("android.intent.action.VIEW")?;
+    let intent: JObject = env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[JValue::Object(&action)])?;
+    let kind = env.new_string("application/vnd.android.package-archive")?;
+    env.call_method(
+        &intent,
+        "setDataAndType",
+        "(Landroid/net/Uri;Ljava/lang/String;)Landroid/content/Intent;",
+        &[JValue::Object(&uri), JValue::Object(&kind)],
+    )?;
+    // FLAG_GRANT_READ_URI_PERMISSION | FLAG_ACTIVITY_NEW_TASK
+    env.call_method(&intent, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(0x0000_0001 | 0x1000_0000)])?;
+    env.call_method(activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&intent)])?;
+    Ok(())
+}
+
 /// Cierra la aplicacion (a pantalla completa no hay boton de cerrar).
 #[tauri::command]
 fn quit(app: AppHandle) {
@@ -515,8 +648,10 @@ fn game_url() -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .manage(Content::default())
         .register_asynchronous_uri_scheme_protocol("game", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
@@ -549,6 +684,7 @@ pub fn run() {
             get_settings,
             set_language,
             toggle_fullscreen,
+            update_launcher,
             quit
         ])
         .setup(|app| {

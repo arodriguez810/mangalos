@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MANGALOS",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "identifier": "com.mangalos.game",
   "build": {
     "frontendDist": "../ui"
@@ -24,6 +24,13 @@
     ],
     "security": {
       "csp": null
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3RDQ2NDExNzYwRTZCRUQKUldUdGF3NTJFV1RVSitkd3kzYXpjUFZtZkZhS3djM3FFYWQwVXVrL1M4d1lBR3R6eURPM2FSMkEK",
+      "endpoints": ["https://mangalos.com/assets/launcher-update.json"],
+      "windows": { "installMode": "passive" }
     }
   },
   "bundle": {

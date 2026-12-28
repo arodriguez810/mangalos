@@ -60,6 +60,12 @@ jobs:
           # Un secreto que no esta llega como texto vacio, y Tauri intentaria firmar con un certificado vacio.
           if [ -z "$APPLE_CERTIFICATE" ]; then unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; fi
           npx tauri build ${{ matrix.args }}
+      # La app de Mac comprimida, que es lo que baja el lanzador para actualizarse (`update_launcher`). La firma se le pone
+      # despues, fuera de aqui (`scripts/launcher/update-feed.sh`): la clave no sale del llavero de quien publica.
+      - name: App de Mac para la actualizacion
+        if: matrix.os == 'macos-latest'
+        working-directory: packages/launcher/src-tauri/target/universal-apple-darwin/release/bundle
+        run: COPYFILE_DISABLE=1 tar -czf dmg/MANGALOS.app.tar.gz -C macos MANGALOS.app
       # Los instaladores van al trabajo `publish`, que los publica con nombres fijos.
       - uses: actions/upload-artifact@v4
         with:
@@ -67,6 +73,7 @@ jobs:
           if-no-files-found: error
           path: |
             packages/launcher/src-tauri/target/**/release/bundle/dmg/*.dmg
+            packages/launcher/src-tauri/target/**/release/bundle/dmg/*.app.tar.gz
             packages/launcher/src-tauri/target/**/release/bundle/nsis/*.exe
             packages/launcher/src-tauri/target/**/release/bundle/msi/*.msi
             packages/launcher/src-tauri/target/**/release/bundle/appimage/*.AppImage
@@ -209,6 +216,7 @@ jobs:
             if [ -n "$src" ]; then cp "$src" "out/$2"; else echo "::warning::no hay $1"; fi
           }
           take '*.dmg' MANGALOS-macOS.dmg
+          take '*.app.tar.gz' MANGALOS-macOS.app.tar.gz
           take '*-setup.exe' MANGALOS-Windows.exe
           take '*.msi' MANGALOS-Windows.msi
           take '*.AppImage' MANGALOS-Linux.AppImage
@@ -225,7 +233,8 @@ jobs:
           tag_name: ${{ env.TAG }}
           name: MANGALOS ${{ env.TAG }}
           body: 'Instaladores de MANGALOS. El juego se descarga al abrirlo y se mantiene al dia solo.'
-          make_latest: 'true'
+          # Aun no es la ultima: antes se firman la actualizacion y el apk (`scripts/launcher/update-feed.sh`, que la marca).
+          make_latest: 'false'
           files: out/*
       - name: Publicar en el repositorio publico
         if: github.repository != 'arodriguez810/mangalos' && env.PUBLIC_RELEASE_TOKEN != ''

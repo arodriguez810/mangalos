@@ -6,7 +6,8 @@
  * Lo primero, la primera vez, es elegir el idioma (14-dic): decide los textos del lanzador, el idioma con el que se abre
  * el juego (`?lang=`) y el doblaje que se baja (solo hay voces en espanol, ingles y dominicano; en los demas idiomas no
  * se baja ninguno). Una version nueva del juego se pide actualizar antes de jugar, y un lanzador nuevo tambien
- * (`downloads.json` de la web dice cual es el ultimo).
+ * (`downloads.json` de la web dice cual es el ultimo). El lanzador se pone al dia aqui mismo (27-dic: "no que lo tengan que
+ * descargar de nuevo"): `update_launcher` de Rust lo baja, lo instala y lo vuelve a abrir. Solo si falla se ofrece bajarlo.
  *
  * El idioma lo comparte con el juego (27-dic): manda el ultimo elegido, aqui o dentro del juego (`get_settings`,
  * `set_language` de Rust). El fondo, con el jugador y su equipo, es de `scene.js`.
@@ -294,6 +295,47 @@
     }
   }
 
+  const openDownload = (url) => tauri.opener?.openUrl(url).catch(() => window.open(url, '_blank'));
+
+  /** Actualiza el propio lanzador. Si va bien no vuelve: la aplicacion se cierra y se abre la nueva. */
+  async function updateLauncher(update) {
+    setBusy(true);
+    button('play', '');
+    button('retry', '');
+    status(t('updatingLauncher'));
+    showBar('endless');
+    const android = platform() === 'android';
+    const unlisten = await tauri.event.listen('launcher-progress', ({ payload }) => {
+      if (!payload.total) return;
+      showBar(payload.received / payload.total);
+      $('detail').textContent = `${mb(payload.received)} / ${mb(payload.total)} MB`;
+      // Bajado todo, lo que queda es instalarlo: ya no se sabe cuanto falta.
+      if (payload.received >= payload.total * 0.985) {
+        showBar('endless');
+        status(t('updatingLauncher'), t(android ? 'androidAsks' : 'installingLauncher'));
+      }
+    });
+    let failed = false;
+    try {
+      await invoke('update_launcher', { url: update.url });
+    } catch (error) {
+      console.warn('[lanzador]', error);
+      failed = true;
+    }
+    unlisten();
+    setBusy(false);
+    showBar(null);
+    if (failed) {
+      status(t('launcherFailed'), t('newLauncher', { v: update.version }));
+      button('play', t('getLauncher'), () => openDownload(update.url));
+    } else {
+      // Android: el instalador del sistema esta encima. Si dice que no, aqui sigue el boton.
+      status(t('newLauncher', { v: update.version }), t('androidAsks'));
+      button('play', t('updateNow'), () => void updateLauncher(update));
+    }
+    button('retry', t('retry'), () => void plan());
+  }
+
   /** Decide que hacer: jugar, actualizar o bajar todo. */
   async function plan() {
     if (busy) return;
@@ -324,7 +366,7 @@
     if (update) {
       showBar(null);
       status(t('newLauncher', { v: update.version }), t('mustLauncher'));
-      button('play', t('getLauncher'), () => tauri.opener?.openUrl(update.url).catch(() => window.open(update.url, '_blank')));
+      button('play', t('updateNow'), () => void updateLauncher(update));
       button('retry', t('retry'), () => void plan());
       return;
     }

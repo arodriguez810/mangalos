@@ -8,6 +8,8 @@ Ajusta el AndroidManifest.xml que genera `tauri android init` (lo usa .github/wo
 - La actividad no se reinicia al girar la pantalla, cambiar el teclado o el tamano (`configChanges`): reiniciarla
   recargaria el juego entero.
 
+- El permiso `REQUEST_INSTALL_PACKAGES`: el lanzador baja su version nueva y abre el instalador del sistema (27-dic).
+
 Uso: python3 android-manifest.py <ruta al AndroidManifest.xml>
 """
 import re
@@ -41,5 +43,9 @@ patch('activity', {
     'android:hardwareAccelerated': 'true',
     'android:configChanges': 'orientation|keyboardHidden|keyboard|screenSize|locale|screenLayout|smallestScreenSize|uiMode',
 })
+if 'REQUEST_INSTALL_PACKAGES' not in text:
+    text = text.replace('<application', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application', 1)
+if '.fileprovider' not in text:
+    sys.exit(f'No encuentro el FileProvider en {path}: sin el no se puede abrir el instalador (`android_install` de lib.rs)')
 open(path, 'w', encoding='utf-8').write(text)
 print(f'[android-manifest] {path}: aceleracion por hardware y memoria grande')
