@@ -9,9 +9,11 @@ Ajusta el AndroidManifest.xml que genera `tauri android init` (lo usa .github/wo
   recargaria el juego entero.
 
 - El permiso `REQUEST_INSTALL_PACKAGES`: el lanzador baja su version nueva y abre el instalador del sistema (27-dic).
+- Una regla para R8 (`app/mangalos.pro`): al compilar se quitaba `FileProvider.getUriForFile`, que solo se llama desde Rust.
 
 Uso: python3 android-manifest.py <ruta al AndroidManifest.xml>
 """
+import os
 import re
 import sys
 
@@ -49,3 +51,7 @@ if '.fileprovider' not in text:
     sys.exit(f'No encuentro el FileProvider en {path}: sin el no se puede abrir el instalador (`android_install` de lib.rs)')
 open(path, 'w', encoding='utf-8').write(text)
 print(f'[android-manifest] {path}: aceleracion por hardware y memoria grande')
+# El proyecto de Tauri aplica todos los .pro que haya en app/.
+rules = os.path.join(os.path.dirname(path), '..', '..', 'mangalos.pro')
+open(rules, 'w', encoding='utf-8').write('-keep class androidx.core.content.FileProvider { public static *** getUriForFile(...); }\n')
+print(f'[android-manifest] {os.path.normpath(rules)}')

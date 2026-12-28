@@ -140,6 +140,11 @@ jobs:
       - name: Compilar
         working-directory: packages/launcher
         run: npx tauri android build --apk --aab
+      # Lo que `open_installer` (lib.rs) llama por JNI tiene que seguir en el apk: si R8 lo quita, no se actualiza solo.
+      - name: El instalador sigue ahi
+        run: |
+          apk=$(find packages/launcher/src-tauri/gen/android/app/build/outputs/apk -name "*universal*.apk" | head -1)
+          unzip -p "$apk" 'classes*.dex' | grep -aq getUriForFile
       # Un apk sin firmar no se puede instalar. Sin el keystore de los secretos se firma con uno de prueba hecho aqui:
       # se instala, pero la version siguiente (firmada con otro) pedira desinstalar la anterior. Para Google Play y para
       # que las versiones se actualicen solas, hacen falta los secretos ANDROID_*.
